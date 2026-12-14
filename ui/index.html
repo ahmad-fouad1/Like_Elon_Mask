@@ -55,6 +55,18 @@
           <button class="prompt-chip" type="button" data-prompt="What do you think about making life multiplanetary?">Multiplanetary life</button>
         </div>
 
+        <div class="model-picker">
+          <label class="field-label" for="model-select">Model to run</label>
+          <div class="model-picker-row">
+            <select id="model-select">
+              <option value="gguf">Fine-tuned Q4_K_M GGUF</option>
+              <option value="lora">Fine-tuned LoRA adapter</option>
+              <option value="base">Base Qwen3 1.7B</option>
+            </select>
+            <span class="model-picker-note" id="model-picker-note">CPU-ready quantized export</span>
+          </div>
+        </div>
+
         <div class="settings-grid">
           <label>
             <span>Max new tokens <output id="tokens-value">256</output></span>
@@ -72,7 +84,7 @@
 
         <div class="action-row">
           <button class="primary-button" id="compare-button" type="button">
-            <span id="button-label">Compare all three models</span>
+            <span id="button-label">Run selected model</span>
             <span class="button-arrow">-&gt;</span>
           </button>
           <span class="hint">No conversation history is used.</span>
@@ -85,8 +97,8 @@
           <div class="section-heading compact">
             <span class="step-number">02</span>
             <div>
-              <h2 id="results-heading">Compare the outputs</h2>
-              <p id="results-subtitle">Your three answers will appear here.</p>
+              <h2 id="results-heading">View the output</h2>
+              <p id="results-subtitle">The selected model answer will appear here.</p>
             </div>
           </div>
           <span class="run-badge" id="run-badge">WAITING</span>

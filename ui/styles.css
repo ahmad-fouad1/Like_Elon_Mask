@@ -70,6 +70,12 @@ textarea::placeholder, input::placeholder { color: #687572; }
 .prompt-row { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin: 14px 0 28px; color: var(--muted); font-size: 12px; }
 .prompt-chip { border: 1px solid var(--line); background: transparent; color: #b9c7c2; padding: 7px 10px; cursor: pointer; font: inherit; font-size: 11px; }
 .prompt-chip:hover { color: var(--cyan); border-color: rgba(158, 232, 212, .55); }
+.model-picker { padding: 20px 0 22px; border-top: 1px solid var(--line); }
+.model-picker .field-label { margin-bottom: 10px; }
+.model-picker-row { display: flex; align-items: center; gap: 14px; }
+.model-picker select { min-width: min(100%, 360px); color: var(--ink); border: 1px solid rgba(158, 232, 212, .35); background: rgba(2, 8, 9, .7); padding: 11px 12px; font: 13px inherit; outline: none; }
+.model-picker select:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(158, 232, 212, .08); }
+.model-picker-note { color: var(--muted); font-size: 12px; }
 .settings-grid { display: grid; grid-template-columns: 1fr 1fr 150px; gap: 24px; padding-top: 22px; border-top: 1px solid var(--line); }
 .settings-grid label > span { display: flex; justify-content: space-between; gap: 10px; color: #bac8c3; font-size: 12px; margin-bottom: 10px; }
 output { color: var(--cyan); font-family: ui-monospace, monospace; }
@@ -91,6 +97,7 @@ input[type="number"], input[type="url"] { width: 100%; padding: 11px 12px; font-
 .run-badge[data-state="error"] { color: var(--red); }
 .cards-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .model-card { min-height: 390px; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--panel); animation: rise .45s both; animation-delay: var(--delay, 0ms); }
+.cards-grid .model-card:only-child { grid-column: 1 / -1; }
 .model-base { border-top: 2px solid #91aaa3; }
 .model-lora { border-top: 2px solid var(--cyan); }
 .model-gguf { border-top: 2px solid var(--amber); }
@@ -121,6 +128,7 @@ footer { display: flex; justify-content: space-between; gap: 18px; padding-top: 
   .shell { width: min(100% - 28px, 680px); }
   .hero { padding: 84px 0 64px; }
   .settings-grid, .cards-grid { grid-template-columns: 1fr; }
+  .model-picker-row { align-items: flex-start; flex-direction: column; }
   .settings-panel, footer, .results-heading { align-items: flex-start; flex-direction: column; }
   .api-row { width: 100%; }
 }

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import time
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,6 +31,10 @@ class ChatRequest(BaseModel):
         if not value:
             raise ValueError("question must not be blank")
         return value
+
+
+class GenerateRequest(ChatRequest):
+    model: Literal["base", "lora", "gguf"] = "gguf"
 
 
 class ModelResult(BaseModel):
@@ -91,6 +95,7 @@ async def root() -> dict[str, str]:
         "service": "Talk Like Elon model comparison",
         "docs": "/docs",
         "health": "/health",
+        "generate": "/generate",
         "compare": "/compare",
     }
 
@@ -130,6 +135,40 @@ async def chat(payload: ChatRequest) -> ChatResponse:
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     return ChatResponse(
+        answer=answer,
+        latency_ms=round((time.perf_counter() - started) * 1000, 1),
+    )
+
+
+@app.post("/generate", response_model=ModelResult, tags=["inference"])
+async def generate(payload: GenerateRequest) -> ModelResult:
+    """Run exactly one user-selected model."""
+
+    selected = manager.get_status(payload.model)
+    if not manager.is_loaded(payload.model):
+        raise HTTPException(
+            status_code=503,
+            detail=selected.error or f"{payload.model} model is unavailable",
+        )
+
+    started = time.perf_counter()
+    try:
+        answer = await run_in_threadpool(
+            manager.generate,
+            payload.model,
+            payload.question,
+            max_new_tokens=payload.max_new_tokens,
+            temperature=payload.temperature,
+            seed=payload.seed,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    return ModelResult(
+        key=payload.model,
+        label=selected.label,
+        model_id=selected.model_id,
+        status="ok",
         answer=answer,
         latency_ms=round((time.perf_counter() - started) * 1000, 1),
     )

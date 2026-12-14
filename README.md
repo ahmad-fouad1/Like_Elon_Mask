@@ -39,8 +39,9 @@ The API is documented at `http://localhost:8000/docs`.
 
 - `GET /health` reports the readiness of each model backend.
 - `POST /chat` follows the assignment contract and uses the Q4_K_M GGUF model.
-- `POST /compare` runs the same request against all three models and returns
-  each answer and `latency_ms`.
+- `POST /generate` runs exactly one selected model (`base`, `lora`, or `gguf`).
+- `POST /compare` runs the same request against all three models for evaluation
+  and returns each answer and `latency_ms`.
 
 Example comparison request:
 

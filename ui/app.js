@@ -4,6 +4,8 @@ const CONFIG = {
 
 const els = {
   question: document.getElementById("question"),
+  modelSelect: document.getElementById("model-select"),
+  modelNote: document.getElementById("model-picker-note"),
   maxTokens: document.getElementById("max-tokens"),
   tokensValue: document.getElementById("tokens-value"),
   temperature: document.getElementById("temperature"),
@@ -53,6 +55,30 @@ function modelDescription(key) {
   }[key] || "Model variant";
 }
 
+function updateModelNote() {
+  els.modelNote.textContent = {
+    base: "Un-fine-tuned reference model",
+    lora: "Interview-trained adapter on the base model",
+    gguf: "CPU-ready Q4_K_M quantized export",
+  }[els.modelSelect.value];
+}
+
+function updateModelAvailability(models) {
+  const byKey = new Map(models.map((model) => [model.key, model]));
+  let selectedOption = els.modelSelect.selectedOptions[0];
+  Array.from(els.modelSelect.options).forEach((option) => {
+    const model = byKey.get(option.value);
+    const isLoaded = model?.status === "loaded";
+    option.disabled = !isLoaded;
+    option.textContent = `${model?.label || option.textContent.replace(/ \(unavailable\)$/, "")}${isLoaded ? "" : " (unavailable)"}`;
+  });
+  if (selectedOption?.disabled) {
+    selectedOption = Array.from(els.modelSelect.options).find((option) => !option.disabled);
+    if (selectedOption) els.modelSelect.value = selectedOption.value;
+  }
+  updateModelNote();
+}
+
 function renderCards(results) {
   els.grid.innerHTML = "";
   results.forEach((result, index) => {
@@ -96,23 +122,24 @@ async function checkHealth() {
     if (!response.ok) throw new Error(data.detail || `Health check failed (${response.status})`);
     const loaded = (data.models || []).filter((model) => model.status === "loaded").length;
     const total = (data.models || []).length || 3;
+    updateModelAvailability(data.models || []);
     setHealth(data.status === "ok" ? "ok" : "degraded", `${loaded}/${total} models ready`);
   } catch (error) {
     setHealth("error", "API unavailable");
   }
 }
 
-async function compareModels() {
+async function runSelectedModel() {
   const question = els.question.value.trim();
   if (!question) {
-    showError("Enter a question before comparing the models.");
+    showError("Enter a question before running the selected model.");
     els.question.focus();
     return;
   }
 
   clearError();
   els.compare.disabled = true;
-  els.buttonLabel.textContent = "Running three inferences...";
+  els.buttonLabel.textContent = "Running selected model...";
   els.badge.textContent = "RUNNING";
   els.badge.dataset.state = "running";
   els.subtitle.textContent = "Each model is receiving the same prompt and settings.";
@@ -120,24 +147,24 @@ async function compareModels() {
   const seed = els.seed.value.trim();
   const payload = {
     question,
+    model: els.modelSelect.value,
     max_new_tokens: Number(els.maxTokens.value),
     temperature: Number(els.temperature.value),
     ...(seed ? { seed: Number(seed) } : {}),
   };
 
   try {
-    const response = await fetch(api("/compare"), {
+    const response = await fetch(api("/generate"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || `Comparison failed (${response.status})`);
-    renderCards(data.results || []);
-    const successCount = (data.results || []).filter((item) => item.status === "ok").length;
-    els.badge.textContent = `${successCount}/3 COMPLETE`;
-    els.badge.dataset.state = successCount === 3 ? "ok" : "degraded";
-    els.subtitle.textContent = `Same question compared across ${data.results.length} model variants.`;
+    renderCards([data]);
+    els.badge.textContent = "COMPLETE";
+    els.badge.dataset.state = "ok";
+    els.subtitle.textContent = `${data.label} answered this question.`;
     checkHealth();
   } catch (error) {
     els.badge.textContent = "FAILED";
@@ -145,7 +172,7 @@ async function compareModels() {
     showError(`Could not reach the comparison API. ${error.message} Check the API URL and make sure FastAPI is running.`);
   } finally {
     els.compare.disabled = false;
-    els.buttonLabel.textContent = "Compare all three models";
+    els.buttonLabel.textContent = "Run selected model";
   }
 }
 
@@ -161,10 +188,11 @@ els.maxTokens.addEventListener("input", () => {
 els.temperature.addEventListener("input", () => {
   els.temperatureValue.textContent = Number(els.temperature.value).toFixed(2);
 });
-els.compare.addEventListener("click", compareModels);
+els.compare.addEventListener("click", runSelectedModel);
 els.question.addEventListener("keydown", (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") compareModels();
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") runSelectedModel();
 });
+els.modelSelect.addEventListener("change", updateModelNote);
 document.getElementById("save-api").addEventListener("click", () => {
   const value = els.apiUrl.value.trim().replace(/\/$/, "");
   CONFIG.apiUrl = value || "http://localhost:8000";
@@ -175,3 +203,4 @@ document.getElementById("save-api").addEventListener("click", () => {
 });
 
 checkHealth();
+updateModelNote();
