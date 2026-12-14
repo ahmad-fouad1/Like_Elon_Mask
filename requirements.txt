@@ -1,0 +1,12 @@
+# Use the official pre-built CPU wheel when available. This avoids extracting
+# the long llama.cpp source tree on Windows.
+--extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+pydantic>=2.8,<3
+torch>=2.3,<3
+transformers>=4.51,<6
+peft>=0.21.2,<1
+huggingface_hub>=0.26,<1
+safetensors>=0.4,<1
+llama-cpp-python>=0.3.7,<1

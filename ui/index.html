@@ -1,0 +1,121 @@
+<!doctype html>
+<!-- Run from the repository root with: python -m http.server 5500 --directory ui -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Talk Like Elon - Model Lab</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="#top" aria-label="Talk Like Elon home">
+          <span class="brand-mark">TL</span>
+          <span>
+            <strong>Talk Like Elon</strong>
+            <small>Model comparison lab</small>
+          </span>
+        </a>
+        <div class="status-pill" id="health-pill" data-state="unknown">
+          <span class="status-dot"></span>
+          <span id="health-text">Checking API</span>
+        </div>
+      </header>
+
+      <section class="hero" id="top">
+        <div class="eyebrow">ONE QUESTION. THREE RUNS.</div>
+        <h1>See the fine-tuning<br /><em>difference.</em></h1>
+        <p>
+          Ask the same question to the untouched Qwen3 base model, the Elon
+          interview LoRA adapter, and its Q4_K_M GGUF export.
+        </p>
+      </section>
+
+      <section class="control-panel" aria-labelledby="question-heading">
+        <div class="section-heading">
+          <span class="step-number">01</span>
+          <div>
+            <h2 id="question-heading">Set the experiment</h2>
+            <p>Identical prompt and generation settings are sent to every model.</p>
+          </div>
+        </div>
+
+        <label class="field-label" for="question">Your question</label>
+        <textarea
+          id="question"
+          rows="4"
+          maxlength="2000"
+          placeholder="What is the most important problem humanity should solve next?"
+        ></textarea>
+        <div class="prompt-row">
+          <span>Try a test prompt</span>
+          <button class="prompt-chip" type="button" data-prompt="What is the most important problem humanity should solve next?">Humanity's next problem</button>
+          <button class="prompt-chip" type="button" data-prompt="How should a team decide what to build first?">First principles</button>
+          <button class="prompt-chip" type="button" data-prompt="What do you think about making life multiplanetary?">Multiplanetary life</button>
+        </div>
+
+        <div class="settings-grid">
+          <label>
+            <span>Max new tokens <output id="tokens-value">256</output></span>
+            <input id="max-tokens" type="range" min="1" max="512" value="256" />
+          </label>
+          <label>
+            <span>Temperature <output id="temperature-value">0.70</output></span>
+            <input id="temperature" type="range" min="0" max="1.5" value="0.7" step="0.05" />
+          </label>
+          <label>
+            <span>Seed <small>(optional)</small></span>
+            <input id="seed" type="number" placeholder="42" min="0" step="1" />
+          </label>
+        </div>
+
+        <div class="action-row">
+          <button class="primary-button" id="compare-button" type="button">
+            <span id="button-label">Compare all three models</span>
+            <span class="button-arrow">-&gt;</span>
+          </button>
+          <span class="hint">No conversation history is used.</span>
+        </div>
+        <div class="error-banner" id="request-error" role="alert" hidden></div>
+      </section>
+
+      <section class="results-section" aria-labelledby="results-heading">
+        <div class="results-heading">
+          <div class="section-heading compact">
+            <span class="step-number">02</span>
+            <div>
+              <h2 id="results-heading">Compare the outputs</h2>
+              <p id="results-subtitle">Your three answers will appear here.</p>
+            </div>
+          </div>
+          <span class="run-badge" id="run-badge">WAITING</span>
+        </div>
+        <div class="cards-grid" id="results-grid">
+          <article class="model-card empty-card">
+            <div class="empty-icon">+</div>
+            <h3>Ready when you are</h3>
+            <p>Enter a question above to run the same prompt through all three model variants.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="settings-panel">
+        <div>
+          <span class="field-label">API connection</span>
+          <p class="muted">Use the local URL or paste the public Codespaces port URL.</p>
+        </div>
+        <div class="api-row">
+          <input id="api-url" type="url" value="http://localhost:8000" aria-label="API base URL" />
+          <button id="save-api" class="secondary-button" type="button">Save &amp; check</button>
+        </div>
+      </section>
+
+      <footer>
+        <span>Talk Like Elon / AI Platforms Fall 2026</span>
+        <span>Answers are model-generated and may contain invented claims.</span>
+      </footer>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>
