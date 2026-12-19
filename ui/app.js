@@ -1,5 +1,18 @@
+function detectCodespacesApiUrl() {
+  const match = window.location.hostname.match(/^(.*)-\d+\.app\.github\.dev$/);
+  return match
+    ? `${window.location.protocol}//${match[1]}-8000.app.github.dev`
+    : "http://localhost:8000";
+}
+
+const detectedApiUrl = detectCodespacesApiUrl();
+const savedApiUrl = localStorage.getItem("elonApiBaseUrl");
 const CONFIG = {
-  apiUrl: localStorage.getItem("elonApiBaseUrl") || "http://localhost:8000",
+  apiUrl:
+    detectedApiUrl !== "http://localhost:8000" &&
+    (!savedApiUrl || /localhost|127\.0\.0\.1/.test(savedApiUrl))
+      ? detectedApiUrl
+      : savedApiUrl || detectedApiUrl,
 };
 
 const els = {
@@ -169,7 +182,7 @@ async function runSelectedModel() {
   } catch (error) {
     els.badge.textContent = "FAILED";
     els.badge.dataset.state = "error";
-    showError(`Could not reach the comparison API. ${error.message} Check the API URL and make sure FastAPI is running.`);
+    showError(`Could not reach the inference API at ${CONFIG.apiUrl}. ${error.message} Use the public HTTPS URL for port 8000 and make sure FastAPI is running.`);
   } finally {
     els.compare.disabled = false;
     els.buttonLabel.textContent = "Run selected model";
