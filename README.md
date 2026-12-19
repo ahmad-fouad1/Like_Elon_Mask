@@ -69,7 +69,9 @@ python scripts/evaluate.py --mode all --api http://localhost:8000
 ```
 
 The generated files are `evaluation/predictions.json` and
-`evaluation/results.json`. Use `--limit 12` for a small sample, or
+`evaluation/results.json`. The report is also copied to
+`ui/evaluation-results.json` so the static report page can display it. Use
+`--limit 12` for a small sample, or
 `--mode score --predictions evaluation/predictions.json` to re-score existing
 answers without making API calls. Existing prediction files are protected from
 overwriting unless `--overwrite` is supplied.

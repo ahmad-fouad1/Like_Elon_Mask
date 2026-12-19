@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Talk Like Elon - Evaluation Report</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="shell report-shell">
+      <header class="topbar">
+        <a class="brand" href="index.html" aria-label="Talk Like Elon home">
+          <span class="brand-mark">TL</span>
+          <span>
+            <strong>Talk Like Elon</strong>
+            <small>Model comparison lab</small>
+          </span>
+        </a>
+        <nav class="page-nav" aria-label="Primary navigation">
+          <a href="index.html">Playground</a>
+          <a class="active" href="evaluation.html">Evaluation report</a>
+        </nav>
+      </header>
+
+      <section class="report-hero">
+        <div class="eyebrow">MODEL EVALUATION / SAVED REPORT</div>
+        <h1>Measure the<br /><em>difference.</em></h1>
+        <p>
+          A read-only report for the evaluation JSON produced by the pipeline.
+          Refreshing this page reads the saved file; it never starts inference.
+        </p>
+        <div class="report-toolbar">
+          <span class="report-state" id="report-state" data-state="loading">
+            <span class="status-dot"></span>
+            <span id="report-state-text">Loading saved report</span>
+          </span>
+          <button class="secondary-button" id="reload-report" type="button">Reload JSON</button>
+        </div>
+      </section>
+
+      <section class="report-notice" id="report-notice" role="status" hidden></section>
+
+      <section class="report-summary" id="report-summary" aria-label="Report metadata" hidden>
+        <div class="summary-item">
+          <span class="summary-label">Evaluation set</span>
+          <strong id="summary-dataset">-</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Records</span>
+          <strong id="summary-records">-</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Split</span>
+          <strong id="summary-split">-</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Source file</span>
+          <strong id="summary-source">-</strong>
+        </div>
+      </section>
+
+      <section class="report-section" id="scorecard-section" aria-labelledby="scorecard-heading" hidden>
+        <div class="report-section-heading">
+          <div>
+            <div class="eyebrow">AUTOMATED GENERATION METRICS</div>
+            <h2 id="scorecard-heading">Model scorecard</h2>
+          </div>
+          <p>Reference overlap and serving measurements from the saved run.</p>
+        </div>
+        <div class="scorecard-grid" id="scorecard-grid"></div>
+      </section>
+
+      <section class="report-section" aria-labelledby="priority-heading">
+        <div class="report-section-heading">
+          <div>
+            <div class="eyebrow">EVALUATION PLAN</div>
+            <h2 id="priority-heading">What this evaluation covers</h2>
+          </div>
+          <p>Priority order for judging generalization, quality, and capability.</p>
+        </div>
+        <div class="priority-list" id="priority-list"></div>
+      </section>
+
+      <section class="report-section methodology-section" aria-labelledby="methodology-heading">
+        <div class="report-section-heading">
+          <div>
+            <div class="eyebrow">READING THE REPORT</div>
+            <h2 id="methodology-heading">Methodology notes</h2>
+          </div>
+        </div>
+        <div class="methodology-grid">
+          <p><strong>Test loss + perplexity</strong><br />Lower is better. These values require the evaluation JSON to include loss computed on the held-out labels.</p>
+          <p><strong>Human / LLM evaluation</strong><br />Higher quality scores are better. Keep the rubric and judge model version with the saved report.</p>
+          <p><strong>Persona consistency</strong><br />Use a fixed prompt set and report the scoring criteria, not just a single aggregate number.</p>
+          <p><strong>FP16 vs Q4_K_M</strong><br />Compare quality deltas alongside latency and memory so quantization trade-offs are visible.</p>
+          <p><strong>MMLU + TruthfulQA</strong><br />Report task-level scores separately; a combined score can hide capability or truthfulness regressions.</p>
+        </div>
+      </section>
+
+      <footer>
+        <span>Talk Like Elon / AI Platforms Fall 2026</span>
+        <span>Report is read from a saved JSON file.</span>
+      </footer>
+    </main>
+    <script src="evaluation.js"></script>
+  </body>
+</html>

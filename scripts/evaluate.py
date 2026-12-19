@@ -283,6 +283,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--continue-on-error", action="store_true")
     parser.add_argument("--predictions", default="evaluation/predictions.json")
     parser.add_argument("--output", default="evaluation/results.json")
+    parser.add_argument(
+        "--ui-output",
+        default="ui/evaluation-results.json",
+        help="copy the report into the static UI directory for the report page",
+    )
     parser.add_argument("--overwrite", action="store_true")
     return parser.parse_args()
 
@@ -298,6 +303,9 @@ def main() -> int:
     output_path = Path(args.output)
     if not output_path.is_absolute():
         output_path = ROOT / output_path
+    ui_output_path = Path(args.ui_output) if args.ui_output else None
+    if ui_output_path is not None and not ui_output_path.is_absolute():
+        ui_output_path = ROOT / ui_output_path
 
     if args.mode in ("collect", "all"):
         if predictions_path.exists() and not args.overwrite:
@@ -334,6 +342,9 @@ def main() -> int:
             rows, dataset=str(dataset_path), group_holdout=args.group_holdout
         )
         write_json(output_path, report)
+        if ui_output_path is not None:
+            write_json(ui_output_path, report)
+            print(f"Copied report for the UI to {ui_output_path}")
         print(f"Wrote evaluation report to {output_path}")
     return 0
 
