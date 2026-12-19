@@ -198,22 +198,69 @@ def percentile(values: list[float], quantile: float) -> float | None:
     return statistics.quantiles(values, n=100, method="inclusive")[round(quantile * 100) - 1]
 
 
-def score_model(rows: list[dict[str, Any]], model_key: str) -> dict[str, Any]:
+def result_for(row: dict[str, Any], model_key: str) -> dict[str, Any] | None:
+    return next(
+        (item for item in row.get("results", []) if item.get("key") == model_key),
+        None,
+    )
+
+
+def compute_bert_scores(
+    rows: list[dict[str, Any]], model_key: str, model_type: str
+) -> tuple[dict[int, float], str | None]:
+    """Compute BERTScore F1 for successful rows, if the optional package works."""
+
+    pairs: list[tuple[int, str, str]] = []
+    for index, row in enumerate(rows):
+        result = result_for(row, model_key)
+        if result and result.get("status") == "ok" and result.get("answer"):
+            pairs.append((index, str(result["answer"]), row["reference_answer"]))
+    if not pairs:
+        return {}, None
+
+    try:
+        from bert_score import score as bert_score
+
+        _, _, f1 = bert_score(
+            [prediction for _, prediction, _ in pairs],
+            [reference for _, _, reference in pairs],
+            model_type=model_type,
+            lang="en",
+            rescale_with_baseline=True,
+            verbose=False,
+        )
+    except ImportError:
+        return {}, "BERTScore unavailable: install the bert-score dependency."
+    except Exception as exc:
+        return {}, f"BERTScore unavailable: {exc.__class__.__name__}: {exc}"
+    return {index: float(value) for (index, _, _), value in zip(pairs, f1)}, None
+
+
+def score_model(
+    rows: list[dict[str, Any]],
+    model_key: str,
+    bert_scores: dict[int, float] | None = None,
+) -> dict[str, Any]:
     evaluated = 0
     successful = 0
     exact_matches = 0
-    f1_scores: list[float] = []
+    precision_scores: list[float] = []
+    recall_scores: list[float] = []
     rouge_scores: list[float] = []
+    bert_score_values: list[float] = []
     latencies: list[float] = []
     answer_lengths: list[int] = []
+    test_losses: list[float] = []
+    perplexities: list[float] = []
+    memory_values: list[float] = []
+    ttft_values: list[float] = []
+    throughput_values: list[float] = []
+    tps_values: list[float] = []
     errors: Counter[str] = Counter()
 
-    for row in rows:
+    for index, row in enumerate(rows):
         evaluated += 1
-        result = next(
-            (item for item in row.get("results", []) if item.get("key") == model_key),
-            None,
-        )
+        result = result_for(row, model_key)
         if not result or result.get("status") != "ok" or not result.get("answer"):
             error = (result or {}).get("error") or row.get("request_error") or "missing result"
             errors[str(error)] += 1
@@ -223,24 +270,56 @@ def score_model(rows: list[dict[str, Any]], model_key: str) -> dict[str, Any]:
         reference_tokens = tokens(row["reference_answer"])
         prediction_tokens = tokens(str(result["answer"]))
         token_metrics = token_f1(reference_tokens, prediction_tokens)
-        f1_scores.append(token_metrics["f1"])
+        precision_scores.append(token_metrics["precision"])
+        recall_scores.append(token_metrics["recall"])
         rouge_scores.append(rouge_l_f1(reference_tokens, prediction_tokens))
         exact_matches += int(reference_tokens == prediction_tokens)
         answer_lengths.append(len(prediction_tokens))
+        if bert_scores and index in bert_scores:
+            bert_score_values.append(bert_scores[index])
         if isinstance(result.get("latency_ms"), (int, float)):
             latencies.append(float(result["latency_ms"]))
+        for values, key in (
+            (test_losses, "test_loss"),
+            (perplexities, "perplexity"),
+            (memory_values, "memory_consumption_mb"),
+            (ttft_values, "ttft_ms"),
+            (throughput_values, "throughput_tps"),
+        ):
+            if isinstance(result.get(key), (int, float)):
+                values.append(float(result[key]))
+        if isinstance(result.get("tokens_per_second"), (int, float)):
+            tps_values.append(float(result["tokens_per_second"]))
+        elif isinstance(result.get("latency_ms"), (int, float)) and result["latency_ms"] > 0:
+            # This is a transparent word-token approximation until the API
+            # reports tokenizer-level generated token counts.
+            tps_values.append(len(prediction_tokens) / (float(result["latency_ms"]) / 1000))
 
     def mean(values: list[float]) -> float | None:
         return round(statistics.mean(values), 4) if values else None
 
+    rouge_mean = mean(rouge_scores)
+    bert_mean = mean(bert_score_values)
+    quality_values = [value for value in (rouge_mean, bert_mean) if value is not None]
     return {
         "evaluated": evaluated,
         "successful": successful,
         "failed": evaluated - successful,
         "success_rate": round(successful / evaluated, 4) if evaluated else 0.0,
-        "exact_match_rate": round(exact_matches / successful, 4) if successful else 0.0,
-        "token_f1": mean(f1_scores),
-        "rouge_l_f1": mean(rouge_scores),
+        "exact_match": round(exact_matches / successful, 4) if successful else 0.0,
+        "accuracy": round(exact_matches / successful, 4) if successful else 0.0,
+        "rouge_l": rouge_mean,
+        "bert_score_f1": bert_mean,
+        "response_quality": mean(quality_values),
+        "relevance": mean(precision_scores),
+        "completeness": mean(recall_scores),
+        "test_loss": mean(test_losses),
+        "perplexity": mean(perplexities),
+        "generation_speed_tps": mean(tps_values),
+        "memory_consumption_mb": mean(memory_values),
+        "latency_ms": mean(latencies),
+        "ttft_ms": mean(ttft_values),
+        "throughput_tps": mean(throughput_values),
         "answer_tokens_mean": mean([float(value) for value in answer_lengths]),
         "latency_ms_mean": mean(latencies),
         "latency_ms_p50": percentile(latencies, 0.50),
@@ -250,13 +329,61 @@ def score_model(rows: list[dict[str, Any]], model_key: str) -> dict[str, Any]:
 
 
 def score_predictions(
-    rows: list[dict[str, Any]], *, dataset: str, group_holdout: bool
+    rows: list[dict[str, Any]],
+    *,
+    dataset: str,
+    group_holdout: bool,
+    bert_model: str,
+    skip_bert_score: bool,
 ) -> dict[str, Any]:
+    bert_scores: dict[str, dict[int, float]] = {}
+    bert_errors: dict[str, str] = {}
+    if not skip_bert_score:
+        for key in MODEL_KEYS:
+            values, error = compute_bert_scores(rows, key, bert_model)
+            bert_scores[key] = values
+            if error:
+                bert_errors[key] = error
+
+    models = {
+        key: score_model(rows, key, bert_scores.get(key)) for key in MODEL_KEYS
+    }
+    quantization_models = {
+        "original_qwen3_1_7b": {"model_key": "base", **models["base"]},
+        "fine_tuned_fp16": {"model_key": "lora", **models["lora"]},
+        "quantized_gguf_q4_k_m": {"model_key": "gguf", **models["gguf"]},
+    }
     return {
         "dataset": dataset,
         "group_holdout": group_holdout,
         "records": len(rows),
-        "models": {key: score_model(rows, key) for key in MODEL_KEYS},
+        "metrics": [
+            "test_loss",
+            "perplexity",
+            "rouge_l",
+            "bert_score_f1",
+            "exact_match",
+            "accuracy",
+            "response_quality",
+            "relevance",
+            "completeness",
+            "generation_speed_tps",
+            "memory_consumption_mb",
+            "latency_ms",
+            "ttft_ms",
+            "throughput_tps",
+        ],
+        "accuracy_definition": "Normalized exact match against the reference answer.",
+        "bert_score": {
+            "model": bert_model,
+            "errors": bert_errors,
+        },
+        "models": models,
+        "quantization_evaluation": {
+            "original_qwen3_1_7b": quantization_models["original_qwen3_1_7b"],
+            "fine_tuned_fp16": quantization_models["fine_tuned_fp16"],
+            "quantized_gguf_q4_k_m": quantization_models["quantized_gguf_q4_k_m"],
+        },
         "predictions": rows,
     }
 
@@ -281,6 +408,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--timeout", type=float, default=900.0)
     parser.add_argument("--continue-on-error", action="store_true")
+    parser.add_argument(
+        "--bert-model",
+        default="microsoft/deberta-xlarge-mnli",
+        help="Hugging Face model used by BERTScore",
+    )
+    parser.add_argument("--skip-bert-score", action="store_true")
     parser.add_argument("--predictions", default="evaluation/predictions.json")
     parser.add_argument("--output", default="evaluation/results.json")
     parser.add_argument(
@@ -339,7 +472,11 @@ def main() -> int:
 
     if args.mode in ("score", "all"):
         report = score_predictions(
-            rows, dataset=str(dataset_path), group_holdout=args.group_holdout
+            rows,
+            dataset=str(dataset_path),
+            group_holdout=args.group_holdout,
+            bert_model=args.bert_model,
+            skip_bert_score=args.skip_bert_score,
         )
         write_json(output_path, report)
         if ui_output_path is not None:

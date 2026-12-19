@@ -26,8 +26,8 @@
         <div class="eyebrow">MODEL EVALUATION / SAVED REPORT</div>
         <h1>Measure the<br /><em>difference.</em></h1>
         <p>
-          A read-only report for the evaluation JSON produced by the pipeline.
-          Refreshing this page reads the saved file; it never starts inference.
+          A read-only comparison of held-out quality, generation behavior, and
+          quantization impact. Reloading this page reads the saved JSON only.
         </p>
         <div class="report-toolbar">
           <span class="report-state" id="report-state" data-state="loading">
@@ -59,42 +59,64 @@
         </div>
       </section>
 
-      <section class="report-section" id="scorecard-section" aria-labelledby="scorecard-heading" hidden>
+      <section class="report-section" id="loss-section" aria-labelledby="loss-heading" hidden>
         <div class="report-section-heading">
           <div>
-            <div class="eyebrow">AUTOMATED GENERATION METRICS</div>
-            <h2 id="scorecard-heading">Model scorecard</h2>
+            <div class="eyebrow">01 / GENERALIZATION</div>
+            <h2 id="loss-heading">Test loss + perplexity</h2>
           </div>
-          <p>Reference overlap and serving measurements from the saved run.</p>
+          <p>Lower is better. Reported for the fine-tuned FP16 and Q4_K_M models.</p>
         </div>
-        <div class="scorecard-grid" id="scorecard-grid"></div>
+        <div class="loss-grid" id="loss-grid"></div>
       </section>
 
-      <section class="report-section" aria-labelledby="priority-heading">
+      <section class="report-section" id="quality-section" aria-labelledby="quality-heading" hidden>
         <div class="report-section-heading">
           <div>
-            <div class="eyebrow">EVALUATION PLAN</div>
-            <h2 id="priority-heading">What this evaluation covers</h2>
+            <div class="eyebrow">02 / RESPONSE QUALITY</div>
+            <h2 id="quality-heading">ROUGE-L, BERTScore, EM + accuracy</h2>
           </div>
-          <p>Priority order for judging generalization, quality, and capability.</p>
+          <p>Scores are computed against the held-out reference answers.</p>
         </div>
-        <div class="priority-list" id="priority-list"></div>
+        <div class="table-wrap">
+          <table class="evaluation-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>ROUGE-L</th>
+                <th>BERTScore</th>
+                <th>Exact Match</th>
+                <th>Accuracy</th>
+              </tr>
+            </thead>
+            <tbody id="quality-table"></tbody>
+          </table>
+        </div>
+        <p class="metric-note" id="accuracy-note"></p>
       </section>
 
-      <section class="report-section methodology-section" aria-labelledby="methodology-heading">
+      <section class="report-section" id="quantization-section" aria-labelledby="quantization-heading" hidden>
         <div class="report-section-heading">
           <div>
-            <div class="eyebrow">READING THE REPORT</div>
-            <h2 id="methodology-heading">Methodology notes</h2>
+            <div class="eyebrow">03 / QUANTIZATION EVALUATION</div>
+            <h2 id="quantization-heading">Quality, speed, and resource impact</h2>
           </div>
+          <p>Original Qwen3-1.7B vs fine-tuned FP16 vs Q4_K_M GGUF.</p>
         </div>
-        <div class="methodology-grid">
-          <p><strong>Test loss + perplexity</strong><br />Lower is better. These values require the evaluation JSON to include loss computed on the held-out labels.</p>
-          <p><strong>Human / LLM evaluation</strong><br />Higher quality scores are better. Keep the rubric and judge model version with the saved report.</p>
-          <p><strong>Persona consistency</strong><br />Use a fixed prompt set and report the scoring criteria, not just a single aggregate number.</p>
-          <p><strong>FP16 vs Q4_K_M</strong><br />Compare quality deltas alongside latency and memory so quantization trade-offs are visible.</p>
-          <p><strong>MMLU + TruthfulQA</strong><br />Report task-level scores separately; a combined score can hide capability or truthfulness regressions.</p>
+        <div class="table-wrap">
+          <table class="evaluation-table quantization-table">
+            <thead>
+              <tr>
+                <th>Evaluation</th>
+                <th>Original Qwen3-1.7B</th>
+                <th>Fine-tuned FP16</th>
+                <th>Quantized GGUF Q4_K_M</th>
+              </tr>
+            </thead>
+            <tbody id="quantization-table"></tbody>
+          </table>
         </div>
+        <p class="metric-note">Memory, TTFT, and concurrent throughput are shown only when the saved evaluation includes runtime instrumentation.</p>
       </section>
 
       <footer>

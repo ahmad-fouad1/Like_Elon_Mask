@@ -9,4 +9,5 @@ transformers>=4.51,<6
 peft>=0.21.2,<1
 huggingface_hub>=0.26,<1
 safetensors>=0.4,<1
+bert-score>=0.3.13,<1
 llama-cpp-python>=0.3.7,<1
