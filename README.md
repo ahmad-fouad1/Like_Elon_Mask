@@ -54,18 +54,34 @@ Example comparison request:
 }
 ```
 
-## Held-out evaluation
+## Held-out evaluation pipeline
 
-`data/elon_qa.json` contains 1,259 cleaned QA pairs. The evaluation helper
-holds out the last 20% of sorted `interview_group_id` values, which avoids
-leaking questions from the same interview into the held-out set:
+`data/elon mask dataset/test.json` is the default evaluation set. The pipeline
+calls `/compare` with the same deterministic request for every record, stores
+the raw answers, and then writes a report with success rate, exact-match rate,
+token F1, ROUGE-L F1, answer length, latency percentiles, and errors for each
+model. It is intentionally not run as part of application startup.
+
+Run it after starting the API:
 
 ```bash
-python scripts/evaluate.py --api http://localhost:8000 --limit 12
+python scripts/evaluate.py --mode all --api http://localhost:8000
 ```
 
-Results are written to `evaluation/results.json`. Use the outputs and latency
-measurements in the report to compare base vs LoRA and LoRA vs Q4_K_M.
+The generated files are `evaluation/predictions.json` and
+`evaluation/results.json`. Use `--limit 12` for a small sample, or
+`--mode score --predictions evaluation/predictions.json` to re-score existing
+answers without making API calls. Existing prediction files are protected from
+overwriting unless `--overwrite` is supplied.
+
+For the cleaned 1,259-record `data/elon_qa.json` file, use an explicit
+group-disjoint holdout so questions from the same interview do not leak into
+the evaluation set:
+
+```bash
+python scripts/evaluate.py --mode all \
+  --dataset data/elon_qa.json --group-holdout --api http://localhost:8000
+```
 
 ## Hugging Face repository names
 
