@@ -118,6 +118,7 @@ def post_json(url: str, payload: dict[str, Any], timeout: float) -> dict[str, An
 def collect_predictions(
     records: list[dict[str, Any]],
     *,
+    model_keys: tuple[str, ...],
     api: str,
     max_new_tokens: int,
     temperature: float,
@@ -125,7 +126,7 @@ def collect_predictions(
     timeout: float,
     continue_on_error: bool,
 ) -> list[dict[str, Any]]:
-    """Call /compare once per record and preserve the raw model responses."""
+    """Call /generate for selected models and preserve raw responses."""
 
     rows: list[dict[str, Any]] = []
     for index, record in enumerate(records, start=1):
@@ -139,10 +140,14 @@ def collect_predictions(
         started = time.perf_counter()
         row = dict(record)
         try:
-            comparison = post_json(
-                f"{api.rstrip('/')}/compare", payload, timeout=timeout
-            )
-            row["results"] = comparison.get("results", [])
+            results = []
+            for model_key in model_keys:
+                model_payload = {**payload, "model": model_key}
+                result = post_json(
+                    f"{api.rstrip('/')}/generate", model_payload, timeout=timeout
+                )
+                results.append(result)
+            row["results"] = results
             row["request_latency_ms"] = round((time.perf_counter() - started) * 1000, 1)
         except (urllib.error.URLError, TimeoutError, ValueError) as exc:
             row["results"] = []
@@ -331,6 +336,7 @@ def score_model(
 def score_predictions(
     rows: list[dict[str, Any]],
     *,
+    model_keys: tuple[str, ...],
     dataset: str,
     group_holdout: bool,
     bert_model: str,
@@ -339,24 +345,28 @@ def score_predictions(
     bert_scores: dict[str, dict[int, float]] = {}
     bert_errors: dict[str, str] = {}
     if not skip_bert_score:
-        for key in MODEL_KEYS:
+        for key in model_keys:
             values, error = compute_bert_scores(rows, key, bert_model)
             bert_scores[key] = values
             if error:
                 bert_errors[key] = error
 
     models = {
-        key: score_model(rows, key, bert_scores.get(key)) for key in MODEL_KEYS
+        key: score_model(rows, key, bert_scores.get(key)) for key in model_keys
     }
-    quantization_models = {
-        "original_qwen3_1_7b": {"model_key": "base", **models["base"]},
-        "fine_tuned_fp16": {"model_key": "lora", **models["lora"]},
-        "quantized_gguf_q4_k_m": {"model_key": "gguf", **models["gguf"]},
-    }
+    quantization_models = {}
+    for name, key in (
+        ("original_qwen3_1_7b", "base"),
+        ("fine_tuned_fp16", "lora"),
+        ("quantized_gguf_q4_k_m", "gguf"),
+    ):
+        if key in models:
+            quantization_models[name] = {"model_key": key, **models[key]}
     return {
         "dataset": dataset,
         "group_holdout": group_holdout,
         "records": len(rows),
+        "models_evaluated": list(model_keys),
         "metrics": [
             "test_loss",
             "perplexity",
@@ -400,6 +410,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--mode", choices=("collect", "score", "all"), default="all")
     parser.add_argument("--api", default="http://localhost:8000")
     parser.add_argument("--dataset", default=str(DEFAULT_DATASET))
+    parser.add_argument(
+        "--models",
+        default=",".join(MODEL_KEYS),
+        help="comma-separated models to evaluate: base,lora,gguf",
+    )
     parser.add_argument("--group-holdout", action="store_true")
     parser.add_argument("--limit", type=int, default=0, help="0 evaluates every selected record")
     parser.add_argument("--start-index", type=int, default=0)
@@ -427,6 +442,15 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    model_keys = tuple(
+        item.strip().lower() for item in args.models.split(",") if item.strip()
+    )
+    invalid_models = sorted(set(model_keys) - set(MODEL_KEYS))
+    if not model_keys or invalid_models:
+        raise SystemExit(
+            "--models must contain one or more of: base,lora,gguf"
+            + (f"; invalid: {', '.join(invalid_models)}" if invalid_models else "")
+        )
     dataset_path = Path(args.dataset)
     if not dataset_path.is_absolute():
         dataset_path = ROOT / dataset_path
@@ -456,6 +480,7 @@ def main() -> int:
             records = records[: args.limit]
         rows = collect_predictions(
             records,
+            model_keys=model_keys,
             api=args.api,
             max_new_tokens=args.max_new_tokens,
             temperature=args.temperature,
@@ -473,6 +498,7 @@ def main() -> int:
     if args.mode in ("score", "all"):
         report = score_predictions(
             rows,
+            model_keys=model_keys,
             dataset=str(dataset_path),
             group_holdout=args.group_holdout,
             bert_model=args.bert_model,
